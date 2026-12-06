@@ -6,6 +6,14 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
+        <RouterLink
+          v-if="meta.key === 'expert' || meta.key === 'publish'"
+          class="btn review-link"
+          data-testid="goto-appraisal-review"
+          to="/appraisal-review"
+        >
+          鉴定依据核对 / 采用单
+        </RouterLink>
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
@@ -192,3 +200,18 @@ async function reload() {
 
 onMounted(reload)
 </script>
+
+<style scoped>
+.review-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: #175849;
+  border-color: #708c70;
+  background: #eef4ec;
+  font-weight: 600;
+}
+.review-link:hover {
+  background: #dce9cc;
+}
+</style>

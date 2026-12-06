@@ -42,3 +42,39 @@ class ExpertService(BaseModuleService):
         entry["abnormal"] = False
         rows.append(entry)
         return entry, []
+
+    def submit_conclusion(
+        self, entry_id: int, values: dict[str, Any]
+    ) -> tuple[dict[str, Any] | None, str]:
+        """专家提交/补证后填写鉴定结论。
+
+        与通用动作不同：这里写入新的鉴定结论文本，并把“待补证”标记闭合；
+        提交后单据进入「待确认」，仍需协调员执行「提交鉴定单」才成为已确认结论。
+        未填实质结论时拒绝写入，避免空白/占位结论被当作已提交。
+        """
+        with store.edit(self.MODULE):
+            entry = store.find(self.MODULE, entry_id)
+            if entry is None:
+                return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
+            conclusion = str(values.get("鉴定结论", "") or "").strip()
+            if not conclusion:
+                return None, "鉴定结论为空，不能提交；请填写实质鉴定结论"
+            if conclusion in {"待鉴定", "待定", "待补证", "待补充", "暂无", "暂无结论"}:
+                return None, f"鉴定结论仍为占位值「{conclusion}」，请填写实质结论后再提交"
+            entry["鉴定结论"] = conclusion
+            entry["结论提交时间"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            if str(values.get("完成日期", "") or "").strip():
+                entry["完成日期"] = str(values["完成日期"]).strip()
+            if values.get("补证完成") is not None:
+                entry["补证完成"] = bool(values.get("补证完成"))
+            else:
+                # 提交了实质结论即视为补证事项已闭环（是否最终确认仍走状态流转）。
+                if entry.get("补证清单"):
+                    entry["补证完成"] = True
+            if str(values.get("依据材料", "") or "").strip():
+                entry["依据材料"] = str(values["依据材料"]).strip()
+            # 专家提交结论后回到待确认，等待协调员确认；已撤回的单据不允许复活。
+            if entry.get("status") != "已撤回":
+                entry["status"] = "待确认"
+                entry["pending"] = True
+            return entry, f"鉴定单 {entry_id} 的结论已提交，等待协调员确认"
